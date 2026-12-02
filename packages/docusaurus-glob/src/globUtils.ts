@@ -126,9 +126,32 @@ export async function safeGlob(
 ): Promise<string[]> {
   // Required for Windows support, as paths using \ should not be used by glob
   // (also using the windows hard drive prefix like c: is not a good idea)
-  const globPaths = patterns.map((dirPath) =>
+  const relativePatterns = patterns.filter((dirPath) => {
+    const relativePath = path.relative(process.cwd(), dirPath);
+    return !path.isAbsolute(relativePath);
+  });
+
+  const globPaths = relativePatterns.map((dirPath) =>
     posixPath(path.relative(process.cwd(), dirPath)),
   );
+  const relativeMatches = globPaths.length
+    ? await glob(globPaths, options)
+    : [];
 
-  return glob(globPaths, options);
+  const crossDriveMatches = await Promise.all(
+    patterns
+      .filter((dirPath) => !relativePatterns.includes(dirPath))
+      .map(async (dirPath) => {
+        const root = path.parse(dirPath).root;
+        const pattern = posixPath(path.relative(root, dirPath));
+        const matches = await glob(pattern, {
+          ...options,
+          cwd: root,
+          absolute: true,
+        });
+        return matches.map((match) => path.resolve(root, match));
+      }),
+  );
+
+  return relativeMatches.concat(crossDriveMatches.flat());
 }

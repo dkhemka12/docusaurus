@@ -67,11 +67,13 @@ export async function createBaseConfig({
   isServer,
   minify,
   configureWebpackUtils,
+  disablePersistentCache = false,
 }: {
   props: Props;
   isServer: boolean;
   minify: boolean;
   configureWebpackUtils: ConfigureWebpackUtils;
+  disablePersistentCache?: boolean;
 }): Promise<Configuration> {
   const {
     outDir,
@@ -147,7 +149,7 @@ export async function createBaseConfig({
     // See https://rspack.dev/config/cache#cache
     const disabledPersistentCacheValue = undefined;
 
-    if (process.env.DOCUSAURUS_NO_PERSISTENT_CACHE) {
+    if (disablePersistentCache || process.env.DOCUSAURUS_NO_PERSISTENT_CACHE) {
       return disabledPersistentCacheValue;
     }
     if (props.currentBundler.name === 'rspack') {

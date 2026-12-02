@@ -24,17 +24,20 @@ async function createBaseClientConfig({
   hydrate,
   minify,
   configureWebpackUtils,
+  disablePersistentCache,
 }: {
   props: Props;
   hydrate: boolean;
   minify: boolean;
   configureWebpackUtils: ConfigureWebpackUtils;
+  disablePersistentCache?: boolean;
 }): Promise<Configuration> {
   const baseConfig = await createBaseConfig({
     props,
     isServer: false,
     minify,
     configureWebpackUtils,
+    disablePersistentCache,
   });
 
   const ProgressBarPlugin = await getProgressBarPlugin({
@@ -73,11 +76,13 @@ export async function createStartClientConfig({
   minify,
   poll,
   configureWebpackUtils,
+  disablePersistentCache,
 }: {
   props: Props;
   minify: boolean;
   poll: number | boolean | undefined;
   configureWebpackUtils: ConfigureWebpackUtils;
+  disablePersistentCache?: boolean;
 }): Promise<{clientConfig: Configuration}> {
   const {siteConfig, headTags, preBodyTags, postBodyTags} = props;
 
@@ -87,6 +92,7 @@ export async function createStartClientConfig({
       minify,
       hydrate: false,
       configureWebpackUtils,
+      disablePersistentCache,
     }),
     {
       watchOptions: {

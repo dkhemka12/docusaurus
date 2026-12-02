@@ -13,6 +13,10 @@ import {
 } from '@docusaurus/utils';
 import {pathExists, realpath} from '@docusaurus/fs';
 import clearPath from '../utils/clearPath';
+import {
+  tryAcquirePersistentCacheLock,
+  warnPersistentCacheLockFailure,
+} from '../start/persistentCacheLock';
 
 async function removePath(entry: {path: string; description: string}) {
   if (!(await pathExists(entry.path))) {
@@ -46,7 +50,17 @@ export async function clear(siteDirParam: string = '.'): Promise<void> {
     path: path.join(siteDir, p, '.cache'),
     description: 'bundler persistent cache folder',
   }));
-  await Promise.all(
-    [generatedFolder, buildFolder, ...cacheFolders].map(removePath),
-  );
+  const cacheLockResult = await tryAcquirePersistentCacheLock(siteDir);
+  if (cacheLockResult.type !== 'acquired') {
+    warnPersistentCacheLockFailure(cacheLockResult, 'clear');
+    return;
+  }
+
+  try {
+    await Promise.all(
+      [generatedFolder, buildFolder, ...cacheFolders].map(removePath),
+    );
+  } finally {
+    await cacheLockResult.release();
+  }
 }

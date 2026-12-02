@@ -161,6 +161,18 @@ describe('base webpack config', () => {
       vi.unstubAllEnvs();
     });
 
+    it('can disable persistent cache for a competing development server', async () => {
+      const config = await createBaseConfig({
+        props: await createProps(),
+        isServer: false,
+        minify: true,
+        configureWebpackUtils: await createTestConfigureWebpackUtils(),
+        disablePersistentCache: true,
+      });
+
+      expect(config.cache).toBeUndefined();
+    });
+
     async function getCacheVersion({
       isServer = false,
       siteMetadata = props.siteMetadata,

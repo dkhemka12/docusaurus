@@ -111,6 +111,7 @@ catalog:
   postcss-preset-env: ^11.5.2
   prism-react-renderer: ^2.4.1
   prismjs: ^1.30.0
+  proper-lockfile: ^4.1.2
   prompts: ^2.4.2
   raw-loader: ^4.0.2
   react: ^19.3.0
@@ -187,6 +188,7 @@ catalogs:
     '@types/node': ^26.6.1
     '@types/nprogress': ^0.2.3
     '@types/picomatch': ^4.0.3
+    '@types/proper-lockfile': ^4.1.4
     '@types/prismjs': ^1.26.6
     '@types/prompts': ^2.4.9
     '@types/rtlcss': ^3.5.4
