@@ -129,11 +129,13 @@ async function getStartClientConfig({
   minify,
   poll,
   configureWebpackUtils,
+  disablePersistentCache,
 }: {
   props: Props;
   minify: boolean;
   poll: number | boolean | undefined;
   configureWebpackUtils: ConfigureWebpackUtils;
+  disablePersistentCache?: boolean;
 }) {
   const {plugins} = props;
   let {clientConfig: config} = await createStartClientConfig({
@@ -141,6 +143,7 @@ async function getStartClientConfig({
     minify,
     poll,
     configureWebpackUtils,
+    disablePersistentCache,
   });
   config = executePluginsConfigureWebpack({
     plugins,
@@ -155,10 +158,12 @@ export async function createWebpackDevServer({
   props,
   cliOptions,
   openUrlContext,
+  disablePersistentCache = false,
 }: {
   props: Props;
   cliOptions: StartCLIOptions;
   openUrlContext: OpenUrlContext;
+  disablePersistentCache?: boolean;
 }): Promise<WebpackDevServer | RspackDevServer> {
   const configureWebpackUtils = await createConfigureWebpackUtils({
     siteDir: props.siteDir,
@@ -170,6 +175,7 @@ export async function createWebpackDevServer({
     minify: cliOptions.minify ?? true,
     poll: cliOptions.poll,
     configureWebpackUtils,
+    disablePersistentCache,
   });
 
   const compiler = props.currentBundler.instance(config);

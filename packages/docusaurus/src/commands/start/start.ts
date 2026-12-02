@@ -10,6 +10,10 @@ import openBrowser from '../utils/openBrowser/openBrowser';
 import {setupSiteFileWatchers} from './watcher';
 import {createWebpackDevServer} from './webpack';
 import {createReloadableSite} from './utils';
+import {
+  tryAcquirePersistentCacheLock,
+  warnPersistentCacheLockFailure,
+} from './persistentCacheLock';
 import type {LoadContextParams} from '../../server/site';
 import type {HostPortOptions} from '../../server/getHostPort';
 
@@ -35,32 +39,83 @@ async function doStart(
   process.env.DOCUSAURUS_CURRENT_LOCALE = cliOptions.locale;
 
   const reloadableSite = await createReloadableSite({siteDirParam, cliOptions});
+  const {props} = reloadableSite.get();
+  const shouldLockPersistentCache =
+    props.currentBundler.name === 'rspack' &&
+    !process.env.DOCUSAURUS_NO_PERSISTENT_CACHE;
+  const cacheLockResult = shouldLockPersistentCache
+    ? await tryAcquirePersistentCacheLock(props.siteDir)
+    : undefined;
+  if (cacheLockResult && cacheLockResult.type !== 'acquired') {
+    warnPersistentCacheLockFailure(cacheLockResult, 'start');
+  }
+  const releasePersistentCacheLock =
+    cacheLockResult?.type === 'acquired' ? cacheLockResult.release : undefined;
+  const disablePersistentCache =
+    shouldLockPersistentCache && !releasePersistentCacheLock;
 
-  setupSiteFileWatchers(
-    {props: reloadableSite.get().props, cliOptions},
-    ({plugin}) => {
+  let devServer: Awaited<ReturnType<typeof createWebpackDevServer>> | undefined;
+  try {
+    setupSiteFileWatchers({props, cliOptions}, ({plugin}) => {
       if (plugin) {
         reloadableSite.reloadPlugin(plugin);
       } else {
         reloadableSite.reload();
       }
-    },
-  );
-
-  const devServer = await createWebpackDevServer({
-    props: reloadableSite.get().props,
-    cliOptions,
-    openUrlContext: reloadableSite.openUrlContext,
-  });
-
-  ['SIGINT', 'SIGTERM'].forEach((sig) => {
-    process.on(sig, () => {
-      devServer.stop();
-      process.exit();
     });
-  });
 
-  await devServer.start();
+    const runningDevServer = await createWebpackDevServer({
+      props,
+      cliOptions,
+      openUrlContext: reloadableSite.openUrlContext,
+      disablePersistentCache,
+    });
+    devServer = runningDevServer;
+
+    if (releasePersistentCacheLock) {
+      let shutdownPromise: Promise<void> | undefined;
+      const shutdown = () => {
+        shutdownPromise ??= (async () => {
+          await runningDevServer.stop();
+          await releasePersistentCacheLock();
+        })();
+        void shutdownPromise.then(
+          () => process.exit(),
+          (error) => {
+            logger.error`Failed to stop the development server cleanly. error=${String(error)}`;
+            process.exitCode = 1;
+            process.exit();
+          },
+        );
+      };
+
+      ['SIGINT', 'SIGTERM'].forEach((sig) => {
+        process.on(sig, shutdown);
+      });
+    } else {
+      ['SIGINT', 'SIGTERM'].forEach((sig) => {
+        process.on(sig, () => {
+          runningDevServer.stop();
+          process.exit();
+        });
+      });
+    }
+
+    await runningDevServer.start();
+  } catch (error) {
+    if (devServer) {
+      try {
+        await devServer.stop();
+      } catch (stopError) {
+        logger.error`Failed to stop the development server after startup error. error=${String(stopError)}`;
+        process.exitCode = 1;
+        process.exit();
+      }
+    }
+    await releasePersistentCacheLock?.();
+    throw error;
+  }
+
   if (cliOptions.open) {
     await openBrowser(reloadableSite.getOpenUrl());
   }
